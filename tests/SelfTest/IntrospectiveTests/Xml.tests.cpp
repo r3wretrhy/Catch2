@@ -53,6 +53,47 @@ TEST_CASE( "XmlEncode", "[XML]" ) {
     }
 }
 
+// XML 1.0 Char is #x9 | #xA | #xD | [#x20-#xD7FF] | ...
+// Tab, LF and CR stay literal. Every other C0 control, including
+// vertical tab and form feed, has to be escaped or the document is
+// not well-formed. DEL stays escaped to match the historical output.
+TEST_CASE( "XmlEncode escapes controls XML 1.0 forbids", "[XML][approvals]" ) {
+    SECTION( "C0 controls other than tab, LF and CR" ) {
+        char const* const expected[] = {
+            "\\x00", "\\x01", "\\x02", "\\x03",
+            "\\x04", "\\x05", "\\x06", "\\x07",
+            "\\x08", "\t",    "\n",    "\\x0B",
+            "\\x0C", "\r",    "\\x0E", "\\x0F",
+            "\\x10", "\\x11", "\\x12", "\\x13",
+            "\\x14", "\\x15", "\\x16", "\\x17",
+            "\\x18", "\\x19", "\\x1A", "\\x1B",
+            "\\x1C", "\\x1D", "\\x1E", "\\x1F",
+        };
+        for ( unsigned int i = 0; i < 32; ++i ) {
+            CAPTURE( i );
+            REQUIRE( encode( std::string( 1, static_cast<char>( i ) ) ) ==
+                     expected[i] );
+            REQUIRE( encode( std::string( 1, static_cast<char>( i ) ),
+                             Catch::XmlEncode::ForAttributes ) == expected[i] );
+        }
+    }
+    SECTION( "DEL stays escaped and ordinary text is left alone" ) {
+        REQUIRE( encode( "[\x7F]" ) == "[\\x7F]" );
+        // Hex escapes in a string literal consume every following hex
+        // digit, so the letters are separate characters.
+        char const input[] = { 'a', '\x0B', 'b', '\x0C', 'c', '\t',
+                               '\n', '\r',  ' ', '\0' };
+        REQUIRE( encode( input ) == "a\\x0Bb\\x0Cc\t\n\r " );
+    }
+    // Four-byte encoding of U+0800. The shortest form is E0 A0 80.
+    // The lower bound of the 3-byte range was exclusive, so this one
+    // overlong sequence was written through unchanged.
+    SECTION( "overlong four-byte encoding of U+0800" ) {
+        REQUIRE( encode( "\xF0\x80\xA0\x80" ) == "\\xF0\\x80\\xA0\\x80" );
+        REQUIRE( encode( "\xE0\xA0\x80" ) == "\xE0\xA0\x80" );
+    }
+}
+
 // Thanks to Peter Bindels (dascandy) for some of the tests
 TEST_CASE("XmlEncode: UTF-8", "[XML][UTF-8][approvals]") {
     SECTION("Valid utf-8 strings") {
