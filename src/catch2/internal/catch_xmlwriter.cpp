@@ -104,10 +104,14 @@ namespace {
             default:
                 // Check for control characters and invalid utf-8
 
-                // Escape control characters in standard ascii
+                // Escape control characters in standard ascii.
+                // XML 1.0 allows only tab, LF and CR below 0x20. VT (0x0B)
+                // and FF (0x0C) sit between LF and CR, so they have to be
+                // listed with the other forbidden controls.
                 // see
                 // http://stackoverflow.com/questions/404107/why-are-control-characters-illegal-in-xml-1-0
-                if ( c < 0x09 || ( c > 0x0D && c < 0x20 ) || c == 0x7F ) {
+                if ( ( c < 0x20 && c != 0x09 && c != 0x0A && c != 0x0D ) ||
+                     c == 0x7F ) {
                     write_to( idx );
                     hexEscapeChar( os, c );
                     break;
@@ -153,10 +157,12 @@ namespace {
                 if (
                     // Wrong bit pattern of following bytes
                     ( !valid ) ||
-                    // Overlong encodings
+                    // Overlong encodings. U+0800 is the first code point
+                    // that needs 3 bytes, so a 4-byte encoding of it is
+                    // overlong as well.
                     ( value < 0x80 ) ||
                     ( 0x80 <= value && value < 0x800 && encBytes > 2 ) ||
-                    ( 0x800 < value && value < 0x10000 && encBytes > 3 ) ||
+                    ( 0x800 <= value && value < 0x10000 && encBytes > 3 ) ||
                     // Encoded value out of range
                     ( value >= 0x110000 ) ) {
                     write_to( idx );
